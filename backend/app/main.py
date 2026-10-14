@@ -1,3 +1,4 @@
+import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, status
@@ -38,8 +39,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration for local development
-ALLOWED_ORIGINS = [
+# CORS configuration: default local development origins combined with configurable FRONTEND_ORIGINS
+DEFAULT_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:3000",
@@ -47,6 +48,24 @@ ALLOWED_ORIGINS = [
     "http://localhost:4173",
     "http://127.0.0.1:4173",
 ]
+
+
+def get_allowed_origins() -> list[str]:
+    """
+    Returns the list of allowed CORS origins, merging local defaults with any
+    comma-separated domains provided in the FRONTEND_ORIGINS environment variable.
+    """
+    origins = list(DEFAULT_ORIGINS)
+    env_origins = os.getenv("FRONTEND_ORIGINS", "")
+    if env_origins:
+        for item in env_origins.split(","):
+            cleaned = item.strip().rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+    return origins
+
+
+ALLOWED_ORIGINS = get_allowed_origins()
 
 app.add_middleware(
     CORSMiddleware,

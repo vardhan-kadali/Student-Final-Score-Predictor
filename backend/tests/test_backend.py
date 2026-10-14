@@ -136,6 +136,35 @@ class TestScorePilotBackend(unittest.TestCase):
         # Rounding check: display prediction must be rounded to exactly 1 decimal place
         self.assertEqual(display_pred, round(display_pred, 1))
 
+    def test_13_allowed_origins_configuration(self):
+        """13. Verify CORS allowed origins resolution and FRONTEND_ORIGINS parsing."""
+        import os
+        from app.main import get_allowed_origins, DEFAULT_ORIGINS
+
+        # Test default without env var
+        old_val = os.environ.get("FRONTEND_ORIGINS")
+        try:
+            if "FRONTEND_ORIGINS" in os.environ:
+                del os.environ["FRONTEND_ORIGINS"]
+            origins = get_allowed_origins()
+            for o in DEFAULT_ORIGINS:
+                self.assertIn(o, origins)
+
+            # Test with custom FRONTEND_ORIGINS containing spaces, trailing slashes, and duplicate
+            os.environ["FRONTEND_ORIGINS"] = " https://scorepilot.vercel.app/ , http://localhost:5173 , https://preview.vercel.app "
+            parsed = get_allowed_origins()
+            self.assertIn("https://scorepilot.vercel.app", parsed)
+            self.assertIn("https://preview.vercel.app", parsed)
+            # Ensure trailing slash was removed
+            self.assertNotIn("https://scorepilot.vercel.app/", parsed)
+            # Ensure no duplicates
+            self.assertEqual(parsed.count("http://localhost:5173"), 1)
+        finally:
+            if old_val is not None:
+                os.environ["FRONTEND_ORIGINS"] = old_val
+            elif "FRONTEND_ORIGINS" in os.environ:
+                del os.environ["FRONTEND_ORIGINS"]
+
 
 if __name__ == "__main__":
     unittest.main()
